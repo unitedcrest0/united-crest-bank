@@ -1057,16 +1057,23 @@ button{
         </div>
 
         <div class="field">
-          <label for="signupPhone">
-            Phone Number
-          </label>
+          <label for="signupDob">Date of Birth</label>
+          <input id="signupDob" type="date" autocomplete="bday" required>
+        </div>
 
-          <input
-            id="signupPhone"
-            type="tel"
-            autocomplete="tel"
-            required
-          >
+        <div class="field">
+          <label for="signupGender">Gender</label>
+          <select id="signupGender" required>
+            <option value="">Select gender</option>
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="signupPhone">Phone Number</label>
+          <input id="signupPhone" type="tel" autocomplete="tel" required>
         </div>
 
         <div class="field">
@@ -1109,14 +1116,63 @@ button{
         </div>
 
         <div class="field">
-          <label for="signupAddress">
-            Address
-          </label>
+          <label for="signupAddress">Residential Address</label>
+          <textarea id="signupAddress" autocomplete="street-address" required></textarea>
+        </div>
 
-          <textarea
-            id="signupAddress"
-            required
-          ></textarea>
+        <div class="field">
+          <label for="signupCity">City</label>
+          <input id="signupCity" type="text" autocomplete="address-level2" required>
+        </div>
+
+        <div class="field">
+          <label for="signupState">State / Province</label>
+          <input id="signupState" type="text" autocomplete="address-level1" required>
+        </div>
+
+        <div class="field">
+          <label for="signupCountry">Country</label>
+          <select id="signupCountry" autocomplete="country-name" required>
+            <option value="">Select country</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="signupAccountType">Account Type</label>
+          <select id="signupAccountType" required>
+            <option value="">Select account type</option>
+            <option value="Savings">Savings</option>
+            <option value="Current">Current</option>
+            <option value="Business">Business</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="signupCurrency">Preferred Currency</label>
+          <select id="signupCurrency" required>
+            <option value="">Select preferred currency</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="signupInitialDeposit">Initial Deposit Amount (Optional)</label>
+          <input id="signupInitialDeposit" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Leave blank if not applicable">
+          <small style="display:block;margin-top:7px;color:#718096;font-size:11px;line-height:1.5;">This is optional application information and does not automatically add money to your account balance.</small>
+        </div>
+
+        <div class="field">
+          <label for="signupSignature">Customer Signature (Type Full Name)</label>
+          <input id="signupSignature" type="text" autocomplete="off" placeholder="Enter your full name as signature" required>
+        </div>
+
+        <div class="field">
+          <label for="signupFormDate">Date</label>
+          <input id="signupFormDate" type="date" required>
+        </div>
+
+        <div class="field" style="display:flex;align-items:flex-start;gap:10px;">
+          <input id="signupDeclaration" type="checkbox" required style="width:18px;height:18px;margin-top:2px;flex:none;">
+          <label for="signupDeclaration" style="margin:0;line-height:1.5;">I declare that the information provided in this application is accurate and complete, and I agree to the account terms.</label>
         </div>
 
         <div class="field">
@@ -3392,7 +3448,17 @@ async function createOrCompleteUserProfile({
   phone,
   email,
   address,
-  language
+  language,
+  dateOfBirth,
+  gender,
+  city,
+  state,
+  country,
+  accountType,
+  currency,
+  initialDepositAmount,
+  customerSignature,
+  applicationDate
 }){
 
   const userRef=doc(db,"users",uid);
@@ -3425,11 +3491,20 @@ async function createOrCompleteUserProfile({
     phone,
     email,
     address,
+    dateOfBirth,
+    gender,
+    city,
+    state,
+    country,
+    accountType,
+    initialDepositAmount:initialDepositAmount === "" ? null : toNumber(initialDepositAmount),
+    customerSignature,
+    applicationDate,
     accountNumber,
 
     balance:toNumber(existingData.balance),
 
-    currency:existingData.currency || "USD",
+    currency:currency || existingData.currency || "USD",
 
     language:normalizeLanguage(
       language ||
@@ -3709,6 +3784,7 @@ function populateUserUI(data){
 
   $("currencySelect").value=currency;
   $("languageSelect").value=language;
+  if($("signupCurrency")) $("signupCurrency").value=currency;
 
   $("settingsCurrentLanguage").textContent=
     LANGUAGES[language] || "English";
@@ -3833,17 +3909,43 @@ async event=>{
   const password=$("signupPassword").value;
   const confirmPassword=$("signupConfirmPassword").value;
   const address=$("signupAddress").value.trim();
+  const dateOfBirth=$("signupDob").value;
+  const gender=$("signupGender").value;
+  const city=$("signupCity").value.trim();
+  const state=$("signupState").value.trim();
+  const country=$("signupCountry").value;
+  const accountType=$("signupAccountType").value;
+  const currency=$("signupCurrency").value;
+  const initialDepositAmount=$("signupInitialDeposit").value.trim();
+  const customerSignature=$("signupSignature").value.trim();
+  const applicationDate=$("signupFormDate").value;
+  const declarationAccepted=$("signupDeclaration").checked;
 
-  if(!name || !phone || !email || !password || !address){
+  if(!name || !phone || !email || !password || !address || !dateOfBirth || !gender || !city || !state || !country || !accountType || !currency || !customerSignature || !applicationDate || !declarationAccepted){
 
     setMessage(
       "signupMessage",
-      "Please complete all fields.",
+      "Please complete every required field and accept the declaration. Initial Deposit Amount is optional.",
       "error"
     );
 
     return;
 
+  }
+
+  if(customerSignature.toLowerCase()!==name.toLowerCase()){
+    setMessage("signupMessage","Your customer signature must match your full name.","error");
+    return;
+  }
+
+  if(initialDepositAmount!=="" && (!Number.isFinite(Number(initialDepositAmount)) || Number(initialDepositAmount)<0)){
+    setMessage("signupMessage","Enter a valid initial deposit amount or leave it blank.","error");
+    return;
+  }
+
+  if(new Date(dateOfBirth)>=new Date(new Date().toDateString())){
+    setMessage("signupMessage","Please enter a valid date of birth.","error");
+    return;
   }
 
   if(password!==confirmPassword){
@@ -3969,7 +4071,17 @@ async event=>{
         phone,
         email,
         address,
-        language:selectedLanguage
+        language:selectedLanguage,
+        dateOfBirth,
+        gender,
+        city,
+        state,
+        country,
+        accountType,
+        currency,
+        initialDepositAmount,
+        customerSignature,
+        applicationDate
 
       });
 
@@ -5071,7 +5183,7 @@ async function confirmDeposit(){
     document.body.appendChild(receipt);
     $("closeSimulatedDepositReceipt").addEventListener("click",()=>{
       receipt.remove();
-      $("dashboardScreen")?.scrollIntoView({behavior:"smooth",block:"start"});
+      $("dashboardPage")?.scrollIntoView({behavior:"smooth",block:"start"});
     });
 
     setMessage("depositMessage","Test deposit recorded successfully. No funds were transferred.","success");
@@ -5439,14 +5551,42 @@ $("doneReceiptBtn").addEventListener(
 const CURRENCY_CODES=[
 "USD","EUR","GBP","NGN","CAD","AUD","JPY","CNY","INR","CHF",
 "AED","SAR","ZAR","KES","GHS","UGX","TZS","RWF","XOF","XAF",
-"MAD","EGP","DZD","TND","LYD","ETB","GMD","SLL","LRD","GNF",
-"BWP","NAD","MZN","MWK","ZMW","BIF","SOS","SDG","SSP","HKD",
+"MAD","EGP","DZD","TND","ETB","BWP","NAD","MZN","ZMW","HKD",
 "SGD","MYR","THB","IDR","PHP","KRW","VND","PKR","BDT","LKR",
-"NPR","TRY","ILS","JOD","KWD","BHD","OMR","QAR","YER","NOK",
-"SEK","DKK","ISK","PLN","CZK","HUF","RON","BGN","RSD","UAH",
-"RUB","MXN","BRL","ARS","CLP","COP","PEN","UYU","BOB","PYG",
-"DOP","JMD","TTD","BBD","BSD","XCD","FJD","PGK"
+"NPR","TRY","ILS","JOD","KWD","BHD","OMR","QAR","NOK","SEK",
+"DKK","ISK","PLN","CZK","HUF","RON","RSD","UAH","RUB","MXN",
+"BRL","ARS","CLP","COP","PEN","DOP","JMD","TTD","FJD","XCD"
 ];
+
+const CURRENCY_NAMES={
+USD:"US Dollar",EUR:"Euro",GBP:"British Pound",NGN:"Nigerian Naira",CAD:"Canadian Dollar",AUD:"Australian Dollar",JPY:"Japanese Yen",CNY:"Chinese Yuan",INR:"Indian Rupee",CHF:"Swiss Franc",
+AED:"UAE Dirham",SAR:"Saudi Riyal",ZAR:"South African Rand",KES:"Kenyan Shilling",GHS:"Ghanaian Cedi",UGX:"Ugandan Shilling",TZS:"Tanzanian Shilling",RWF:"Rwandan Franc",XOF:"West African CFA Franc",XAF:"Central African CFA Franc",
+MAD:"Moroccan Dirham",EGP:"Egyptian Pound",DZD:"Algerian Dinar",TND:"Tunisian Dinar",ETB:"Ethiopian Birr",BWP:"Botswana Pula",NAD:"Namibian Dollar",MZN:"Mozambican Metical",ZMW:"Zambian Kwacha",HKD:"Hong Kong Dollar",
+SGD:"Singapore Dollar",MYR:"Malaysian Ringgit",THB:"Thai Baht",IDR:"Indonesian Rupiah",PHP:"Philippine Peso",KRW:"South Korean Won",VND:"Vietnamese Dong",PKR:"Pakistani Rupee",BDT:"Bangladeshi Taka",LKR:"Sri Lankan Rupee",
+NPR:"Nepalese Rupee",TRY:"Turkish Lira",ILS:"Israeli New Shekel",JOD:"Jordanian Dinar",KWD:"Kuwaiti Dinar",BHD:"Bahraini Dinar",OMR:"Omani Rial",QAR:"Qatari Riyal",NOK:"Norwegian Krone",SEK:"Swedish Krona",
+DKK:"Danish Krone",ISK:"Icelandic Krona",PLN:"Polish Zloty",CZK:"Czech Koruna",HUF:"Hungarian Forint",RON:"Romanian Leu",RSD:"Serbian Dinar",UAH:"Ukrainian Hryvnia",RUB:"Russian Ruble",MXN:"Mexican Peso",
+BRL:"Brazilian Real",ARS:"Argentine Peso",CLP:"Chilean Peso",COP:"Colombian Peso",PEN:"Peruvian Sol",DOP:"Dominican Peso",JMD:"Jamaican Dollar",TTD:"Trinidad and Tobago Dollar",FJD:"Fijian Dollar",XCD:"East Caribbean Dollar"
+};
+
+const COUNTRIES=["Nigeria","United States","United Kingdom","Canada","Australia","Ghana","South Africa","Kenya","Uganda","Tanzania","Rwanda","United Arab Emirates","Saudi Arabia","India","China","Japan","Germany","France","Italy","Spain","Netherlands","Switzerland","Ireland","New Zealand","Singapore","Malaysia","Indonesia","Philippines","Pakistan","Bangladesh","Sri Lanka","Nepal","Turkey","Israel","Jordan","Kuwait","Bahrain","Oman","Qatar","Egypt","Morocco","Algeria","Tunisia","Ethiopia","Botswana","Namibia","Mozambique","Zambia","Zimbabwe","Malawi","Senegal","Cameroon","Côte d’Ivoire","Benin","Togo","Sierra Leone","Liberia","Gambia","Guinea","Brazil","Mexico","Argentina","Chile","Colombia","Peru","Dominican Republic","Jamaica","Trinidad and Tobago","Fiji","Other"];
+
+function populateSignupChoices(){
+  const currencySelect=$("signupCurrency");
+  if(currencySelect){
+    currencySelect.innerHTML='<option value="">Select preferred currency</option>'+CURRENCY_CODES.map(code=>`<option value="${code}">${code} — ${CURRENCY_NAMES[code] || code}</option>`).join("");
+    currencySelect.value="";
+  }
+  const countrySelect=$("signupCountry");
+  if(countrySelect){
+    countrySelect.innerHTML='<option value="">Select country</option>'+COUNTRIES.map(country=>`<option value="${country}">${country}</option>`).join("");
+    countrySelect.value="";
+  }
+  const now=new Date();
+  const today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
+  if($("signupFormDate")) $("signupFormDate").value=today;
+}
+
+populateSignupChoices();
 
 const FALLBACK_USD_RATES={
 
